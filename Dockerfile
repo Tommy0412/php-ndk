@@ -22,8 +22,8 @@ WORKDIR /root
 # Build arguments (set by GitHub Actions matrix)
 ARG TARGET=aarch64-linux-android
 ARG API=28
-ARG PHP_VERSION=8.4.27
-ENV SQLITE3_VERSION=3470200
+ARG PHP_VERSION=8.4.29
+ENV SQLITE3_VERSION=3550000
 
 # Set up toolchain variables
 ENV CC=${TARGET}${API}-clang
@@ -39,8 +39,8 @@ ENV LDFLAGS_16KB="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 
 # 1. Build OpenSSL for Android
 WORKDIR /root
-RUN wget https://www.openssl.org/source/openssl-1.1.1w.tar.gz && tar -xzf openssl-1.1.1w.tar.gz
-WORKDIR /root/openssl-1.1.1w
+RUN wget https://www.openssl.org/source/openssl-3.5.10.tar.gz && tar -xzf openssl-3.5.10.tar.gz
+WORKDIR /root/openssl-3.5.10
 RUN case "${TARGET}" in \
       aarch64-linux-android) OPENSSL_TARGET="android-arm64" ;; \
       armv7a-linux-androideabi) OPENSSL_TARGET="android-arm" ;; \
@@ -54,8 +54,8 @@ RUN case "${TARGET}" in \
 
 # 2. Build cURL (Forced 16KB & libpsl disabled)
 WORKDIR /root
-RUN wget https://curl.se/download/curl-8.13.0.tar.gz && tar -xzf curl-8.13.0.tar.gz
-WORKDIR /root/curl-8.13.0
+RUN wget https://curl.se/download/curl-8.24.0.tar.gz && tar -xzf curl-8.24.0.tar.gz
+WORKDIR /root/curl-8.24.0
 RUN LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
     ./configure --host=${TARGET} --target=${TARGET} \
     --with-ssl=/root/openssl-install \
@@ -76,7 +76,7 @@ RUN LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
 
 # 3. Build SQLite (Forced 16KB)
 WORKDIR /root
-RUN wget https://www.sqlite.org/2024/sqlite-amalgamation-${SQLITE3_VERSION}.zip && unzip sqlite-amalgamation-${SQLITE3_VERSION}.zip
+RUN wget https://www.sqlite.org/2026/sqlite-amalgamation-${SQLITE3_VERSION}.zip && unzip sqlite-amalgamation-${SQLITE3_VERSION}.zip
 WORKDIR /root/sqlite-amalgamation-${SQLITE3_VERSION}
 RUN ${CC} -o libsqlite3.so -shared -fPIC ${LDFLAGS_16KB} sqlite3.c
 
