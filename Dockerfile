@@ -46,10 +46,13 @@ RUN case "${TARGET}" in \
       armv7a-linux-androideabi) OPENSSL_TARGET="android-arm" ;; \
       x86_64-linux-android) OPENSSL_TARGET="android-x86_64" ;; \
       i686-linux-android) OPENSSL_TARGET="android-x86" ;; \
+      *) echo "Unknown TARGET: ${TARGET}"; exit 1 ;; \
     esac && \
-    ANDROID_NDK_HOME="/opt/android-ndk-r27c" \
-    ./Configure ${OPENSSL_TARGET} -D__ANDROID_API__=${API} -DOPENSSL_NO_EGD \
-    --prefix=/root/openssl-install no-shared no-asm no-comp no-hw no-engine && \
+    export ANDROID_NDK_ROOT="/opt/android-ndk-r27c" && \
+    export PATH="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64/bin:${PATH}" && \
+    ./Configure ${OPENSSL_TARGET} -D__ANDROID_API__=${API} \
+      --prefix=/root/openssl-install --libdir=lib \
+      no-shared no-asm no-comp no-engine no-tests && \
     make -j$(nproc) && make install_sw
 
 # 2. Build cURL (Forced 16KB & libpsl disabled)
