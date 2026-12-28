@@ -4,7 +4,7 @@ FROM alpine:3.21 AS buildsystem
 RUN apk update && apk add --no-cache \
     wget unzip gcompat libgcc bash patch make curl build-base \
     git linux-headers cmake pkgconfig automake autoconf libtool \
-    libzip oniguruma libpng libjpeg-turbo bzip2-dev
+    libzip oniguruma libpng libjpeg-turbo bzip2-dev python3
 
 # Set up Android NDK
 WORKDIR /opt
@@ -146,6 +146,113 @@ RUN sed -i '1i#ifdef __ANDROID__\n#define eaccess(path, mode) access(path, mode)
 RUN patch -p1 < ../ext-posix-posix.c.patch || true && \
     patch -p1 < ../ext-standard-php_fopen_wrapper.c.patch || true && \
     patch -p1 < ../main-streams-cast.c.patch || true
+
+# Add temporary PHP Embed startup diagnostics
+RUN python3 - <<'PY'
+from pathlib import Path
+
+p = Path("sapi/embed/php_embed.c")
+s = p.read_text()
+
+def replace_once(old, new, description):
+    global s
+    count = s.count(old)
+    if count != 1:
+        raise SystemExit(
+            f"PATCH ERROR: {description}: expected 1 match, found {count}"
+        )
+    s = s.replace(old, new, 1)
+
+# Add file logger after the existing PHP Embed logger.
+replace_once(
+'''static void php_embed_log_message(const char *message, int syslog_type_int) {
+    fprintf(stderr, "%s\\n", message);
+}''',
+'''static void php_embed_log_message(const char *message, int syslog_type_int) {
+    fprintf(stderr, "%s\\n", message);
+}
+
+/* Temporary Android PHP Embed startup diagnostics */
+static void php_embed_debug(const char *stage) {
+    FILE *f = fopen(
+        "/data/user/0/com.tommy0412.phpandro/files/php/php-startup.log",
+        "a"
+    );
+
+    if (f) {
+        fprintf(f, "%s\\n", stage);
+        fflush(f);
+        fclose(f);
+    }
+}''',
+"debug logger"
+)
+
+replace_once(
+'''EMBED_SAPI_API int php_embed_init(int argc, char **argv) {
+#if defined(SIGPIPE) && defined(SIG_IGN)''',
+'''EMBED_SAPI_API int php_embed_init(int argc, char **argv) {
+    php_embed_debug("A: php_embed_init entered");
+
+#if defined(SIGPIPE) && defined(SIG_IGN)''',
+"php_embed_init entry"
+)
+
+replace_once(
+'''    sapi_startup(&php_embed_module);
+
+    php_embed_module.ini_entries = HARDCODED_INI;''',
+'''    php_embed_debug("B: before sapi_startup");
+    sapi_startup(&php_embed_module);
+    php_embed_debug("C: after sapi_startup");
+
+    php_embed_module.ini_entries = HARDCODED_INI;''',
+"sapi_startup"
+)
+
+replace_once(
+'''    if (php_embed_module.startup(&php_embed_module) == FAILURE) {
+        return FAILURE;
+    }
+
+    SG(options) |= SAPI_OPTION_NO_CHDIR;''',
+'''    php_embed_debug("D: before php_module_startup");
+
+    if (php_embed_module.startup(&php_embed_module) == FAILURE) {
+        php_embed_debug("ERROR: php_module_startup returned FAILURE");
+        return FAILURE;
+    }
+
+    php_embed_debug("E: after php_module_startup");
+
+    SG(options) |= SAPI_OPTION_NO_CHDIR;''',
+"php_module_startup"
+)
+
+replace_once(
+'''    if (php_request_startup() == FAILURE) {
+        php_module_shutdown();
+        return FAILURE;
+    }
+
+    SG(headers_sent) = 1;''',
+'''    php_embed_debug("F: before php_request_startup");
+
+    if (php_request_startup() == FAILURE) {
+        php_embed_debug("ERROR: php_request_startup returned FAILURE");
+        php_module_shutdown();
+        return FAILURE;
+    }
+
+    php_embed_debug("G: after php_request_startup");
+
+    SG(headers_sent) = 1;''',
+"php_request_startup"
+)
+
+p.write_text(s)
+print("PHP Embed startup diagnostics successfully installed.")
+PY
 
 # Apply DNS/POSIX Fixes
 RUN { \
