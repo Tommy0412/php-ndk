@@ -59,9 +59,10 @@ RUN case "${TARGET}" in \
 WORKDIR /root
 RUN wget https://curl.se/download/curl-8.24.0.tar.gz && tar -xzf curl-8.24.0.tar.gz
 WORKDIR /root/curl-8.24.0
-RUN LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
-    ./configure --host=${TARGET} --target=${TARGET} \
-    --with-ssl=/root/openssl-install \
+LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
+CPPFLAGS="-I${SYSROOT}/usr/include -I/root/openssl-install/include -fPIC" \
+./configure --host=${TARGET} --target=${TARGET} \
+    --with-openssl=/root/openssl-install \
     --prefix=/root/curl-install \
     --enable-shared \
     --disable-static \
@@ -73,15 +74,16 @@ RUN LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
     --without-brotli \
     --without-zstd \
     --without-libpsl \
-    --with-zlib \
-    CPPFLAGS="-I${SYSROOT}/usr/include -fPIC" && \
-    make -j$(nproc) && make install
+    --with-zlib && \
+make -j$(nproc) && make install
 
 # 3. Build SQLite (Forced 16KB)
 WORKDIR /root
 RUN wget https://www.sqlite.org/2026/sqlite-amalgamation-${SQLITE3_VERSION}.zip && unzip sqlite-amalgamation-${SQLITE3_VERSION}.zip
 WORKDIR /root/sqlite-amalgamation-${SQLITE3_VERSION}
-RUN ${CC} -o libsqlite3.so -shared -fPIC ${LDFLAGS_16KB} sqlite3.c
+RUN ${CC} -DSQLITE_ENABLE_COLUMN_METADATA \
+    -o libsqlite3.so -shared -fPIC \
+    ${LDFLAGS_16KB} sqlite3.c
 
 # 4. Build Oniguruma (Forced 16KB)
 WORKDIR /root
