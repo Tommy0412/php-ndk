@@ -22,7 +22,7 @@ WORKDIR /root
 # Build arguments (set by GitHub Actions matrix)
 ARG TARGET=aarch64-linux-android
 ARG API=28
-ARG PHP_VERSION=8.4.29
+ARG PHP_VERSION=8.5.14
 ENV SQLITE3_VERSION=3550000
 
 # Set up toolchain variables
@@ -59,10 +59,9 @@ RUN case "${TARGET}" in \
 WORKDIR /root
 RUN wget https://curl.se/download/curl-8.24.0.tar.gz && tar -xzf curl-8.24.0.tar.gz
 WORKDIR /root/curl-8.24.0
-LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
-CPPFLAGS="-I${SYSROOT}/usr/include -I/root/openssl-install/include -fPIC" \
-./configure --host=${TARGET} --target=${TARGET} \
-    --with-openssl=/root/openssl-install \
+RUN LDFLAGS="-L/root/openssl-install/lib ${LDFLAGS_16KB}" \
+    ./configure --host=${TARGET} --target=${TARGET} \
+    --with-ssl=/root/openssl-install \
     --prefix=/root/curl-install \
     --enable-shared \
     --disable-static \
@@ -74,8 +73,9 @@ CPPFLAGS="-I${SYSROOT}/usr/include -I/root/openssl-install/include -fPIC" \
     --without-brotli \
     --without-zstd \
     --without-libpsl \
-    --with-zlib && \
-make -j$(nproc) && make install
+    --with-zlib \
+    CPPFLAGS="-I${SYSROOT}/usr/include -fPIC" && \
+    make -j$(nproc) && make install
 
 # 3. Build SQLite (Forced 16KB)
 WORKDIR /root
