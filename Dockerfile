@@ -87,15 +87,15 @@ RUN ${CC} -DSQLITE_ENABLE_COLUMN_METADATA \
 
 # 4. Build Oniguruma (Forced 16KB)
 WORKDIR /root
-RUN wget https://github.com/kkos/oniguruma/releases/download/v6.9.9/onig-6.9.9.tar.gz && tar -xzf onig-6.9.9.tar.gz
-WORKDIR /root/onig-6.9.9
+RUN wget https://github.com/kkos/oniguruma/releases/download/v6.9.9/onig-6.9.10.tar.gz && tar -xzf onig-6.9.10.tar.gz
+WORKDIR /root/onig-6.9.10
 RUN LDFLAGS="${LDFLAGS_16KB}" ./configure --host=${TARGET} --prefix=/root/onig-install \
     CC=${CC} CFLAGS="-fPIC" && \
     make -j$(nproc) && make install
 
 # 5. Build libzip (Forced 16KB via CMake)
 WORKDIR /root
-ENV LIBZIP_VERSION=1.11.4
+ENV LIBZIP_VERSION=1.12.1
 RUN curl -LO https://libzip.org/download/libzip-${LIBZIP_VERSION}.tar.gz && tar xzf libzip-${LIBZIP_VERSION}.tar.gz
 WORKDIR /root/libzip-${LIBZIP_VERSION}
 RUN case "${TARGET}" in \
@@ -114,7 +114,7 @@ RUN case "${TARGET}" in \
 
 # 6. Build libxml2 (Static, Alignment passed to LDFLAGS)
 WORKDIR /root
-ENV LIBXML2_VERSION=2.9.12
+ENV LIBXML2_VERSION=2.9.14
 RUN wget https://download.gnome.org/sources/libxml2/2.9/libxml2-${LIBXML2_VERSION}.tar.xz && tar -xJf libxml2-${LIBXML2_VERSION}.tar.xz
 WORKDIR /root/libxml2-${LIBXML2_VERSION}
 RUN LDFLAGS="-L${SYSROOT}/usr/lib/${TARGET}/${API} ${LDFLAGS_16KB}" \
@@ -142,9 +142,7 @@ WORKDIR /root
 RUN wget https://www.php.net/distributions/php-${PHP_VERSION}.tar.gz && tar -xvf php-${PHP_VERSION}.tar.gz
 COPY *.patch /root/
 WORKDIR /root/php-${PHP_VERSION}
-RUN sed -i '1i#ifdef __ANDROID__\n#define eaccess(path, mode) access(path, mode)\n#endif' ext/posix/posix.c
-RUN patch -p1 < ../ext-posix-posix.c.patch || true && \
-    patch -p1 < ../ext-standard-php_fopen_wrapper.c.patch || true && \
+RUN patch -p1 < ../ext-standard-php_fopen_wrapper.c.patch || true && \
     patch -p1 < ../main-streams-cast.c.patch || true
 
 # Apply DNS/POSIX Fixes
@@ -161,8 +159,6 @@ RUN { \
 RUN sed -i 's/r = posix_spawn_file_actions_addchdir_np(&factions, cwd);/r = -1;/' ext/standard/proc_open.c
 RUN sed -i 's/#define syslog std_syslog/#ifdef __ANDROID__\n#define syslog(...)\n#else\n#define syslog std_syslog\n#endif/' main/php_syslog.c
 RUN sed -i '1i#ifdef ANDROID\n#define getloadavg(load, nelem) (-1)\n#endif' ext/standard/basic_functions.c
-# Fix RAND_egd undeclared function error for Android/OpenSSL 1.1.1
-RUN sed -i 's/RAND_egd/-1/g' /root/php-${PHP_VERSION}/ext/openssl/openssl.c
 
 # 9. Final PHP Build
 WORKDIR /root/build
