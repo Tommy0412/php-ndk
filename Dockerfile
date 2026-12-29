@@ -87,7 +87,7 @@ RUN ${CC} -DSQLITE_ENABLE_COLUMN_METADATA \
 
 # 4. Build Oniguruma (Forced 16KB)
 WORKDIR /root
-RUN wget https://github.com/kkos/oniguruma/releases/download/v6.9.9/onig-6.9.10.tar.gz && tar -xzf onig-6.9.10.tar.gz
+RUN wget https://github.com/kkos/oniguruma/releases/download/v6.9.10/onig-6.9.10.tar.gz && tar -xzf onig-6.9.10.tar.gz
 WORKDIR /root/onig-6.9.10
 RUN LDFLAGS="${LDFLAGS_16KB}" ./configure --host=${TARGET} --prefix=/root/onig-install \
     CC=${CC} CFLAGS="-fPIC" && \
