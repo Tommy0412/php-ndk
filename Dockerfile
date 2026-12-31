@@ -137,6 +137,29 @@ RUN make -j$(nproc) \
     cp bzlib.h /root/bzip2-install/include/ && \
     cp libbz2.a /root/bzip2-install/lib/
 
+# libpng
+WORKDIR /root
+RUN wget https://download.sourceforge.net/libpng/libpng-1.6.59.tar.gz && tar -xzf libpng-1.6.59.tar.gz
+WORKDIR /root/libpng-1.6.59
+RUN ./configure --host=${TARGET} --prefix=/root/libpng-install CC=${CC} CFLAGS="-fPIC" \
+    --enable-shared=no --enable-static=yes && make -j$(nproc) && make install
+
+# libjpeg-turbo
+WORKDIR /root
+RUN wget https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz && tar -xzf libjpeg-turbo-3.2.2.tar.gz
+WORKDIR /root/libjpeg-turbo-3.2.2
+RUN case "${TARGET}" in \
+      aarch64-linux-android) ABI="arm64-v8a" ;; \
+      armv7a-linux-androideabi) ABI="armeabi-v7a" ;; \
+      x86_64-linux-android) ABI="x86_64" ;; \
+      i686-linux-android) ABI="x86" ;; \
+    esac && \
+    cmake -B build -DCMAKE_TOOLCHAIN_FILE=${NDK_ROOT}/build/cmake/android.toolchain.cmake \
+      -DANDROID_ABI=${ABI} -DANDROID_PLATFORM=android-${API} -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/root/libjpeg-install -DCMAKE_INSTALL_LIBDIR=lib \
+      -DENABLE_SHARED=OFF && \
+    cmake --build build -j$(nproc) && cmake --install build
+
 # 8. Download and Patch PHP
 WORKDIR /root
 RUN wget https://www.php.net/distributions/php-${PHP_VERSION}.tar.gz && tar -xvf php-${PHP_VERSION}.tar.gz
@@ -175,10 +198,14 @@ RUN PKG_CONFIG_PATH="/root/libzip-install/lib/pkgconfig:/root/onig-install/lib/p
   LIBXML2_LIBS="-L/root/libxml2-install/lib -lxml2 -lz" \
   ZLIB_CFLAGS="-I${SYSROOT}/usr/include" \
   ZLIB_LIBS="-L${SYSROOT}/usr/lib/${TARGET}/${API} -lz" \
+  PNG_CFLAGS="-I/root/libpng-install/include" \
+  PNG_LIBS="-L/root/libpng-install/lib -lpng16 -lz" \
+  JPEG_CFLAGS="-I/root/libjpeg-install/include" \
+  JPEG_LIBS="-L/root/libjpeg-install/lib -ljpeg" \
   ../php-${PHP_VERSION}/configure \
     --host=${TARGET} --prefix=/root/php-android-output --enable-embed=shared \
     --with-openssl=/root/openssl-install --with-curl=/root/curl-install --with-sqlite3 --with-pdo-sqlite \
-    --with-zip --with-libxml --with-zlib --with-bz2=/root/bzip2-install --without-iconv --enable-mbregex --enable-bcmath --disable-simplexml --disable-xml --disable-xmlreader --disable-xmlwriter --disable-cli --disable-cgi --disable-fpm --disable-posix \
+    --with-zip --with-libxml --with-zlib --with-bz2=/root/bzip2-install --without-iconv --enable-mbregex --enable-bcmath --enable-gd --with-jpeg --disable-cli --disable-cgi --disable-fpm --disable-posix \
     --without-pear --disable-phar --disable-phpdbg --disable-opcache-jit --disable-pcntl --disable-shmop --disable-sysvshm --disable-sysvsem --disable-sysvmsg \
     --enable-mbstring --enable-exif \
     CC=${CC} CXX=${CXX} \
@@ -192,7 +219,7 @@ RUN for hdr in resolv_params.h resolv_private.h resolv_static.h resolv_stats.h; 
     done
 
 # Build and install PHP with embed SAPI
-RUN make -j7 LDFLAGS="-shared -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,--whole-archive /root/openssl-install/lib/libssl.a /root/openssl-install/lib/libcrypto.a -Wl,--no-whole-archive -L/root/sqlite-amalgamation-${SQLITE3_VERSION} -L/root/curl-install/lib -L/root/onig-install/lib -L/root/libzip-install/lib -L/root/libxml2-install/lib -L/root/bzip2-install/lib -L${SYSROOT}/usr/lib/${TARGET}/${API} -lc -ldl -lz -lbz2" && make install
+RUN make -j7 LDFLAGS="-shared -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,--whole-archive /root/openssl-install/lib/libssl.a /root/openssl-install/lib/libcrypto.a -Wl,--no-whole-archive -L/root/libpng-install/lib -L/root/libjpeg-install/lib -L/root/sqlite-amalgamation-${SQLITE3_VERSION} -L/root/curl-install/lib -L/root/onig-install/lib -L/root/libzip-install/lib -L/root/libxml2-install/lib -L/root/bzip2-install/lib -L${SYSROOT}/usr/lib/${TARGET}/${API} -lc -ldl -lz -lbz2" && make install
 
 # Prepare Artifacts
 RUN mkdir -p /root/install && \
