@@ -211,7 +211,7 @@ RUN PKG_CONFIG_PATH="/root/libzip-install/lib/pkgconfig:/root/onig-install/lib/p
     CC=${CC} CXX=${CXX} \
     SQLITE_CFLAGS="-I/root/sqlite-amalgamation-${SQLITE3_VERSION}" \
     SQLITE_LIBS="-L/root/sqlite-amalgamation-${SQLITE3_VERSION} -lsqlite3" \
-    CFLAGS="-DOPENSSL_NO_EGD -DANDROID -fPIC -I${SYSROOT}/usr/include -I/root/sqlite-amalgamation-${SQLITE3_VERSION} -I/root/openssl-install/include -I/root/curl-install/include -I/root/onig-install/include -I/root/libxml2-install/include/libxml2"
+    CFLAGS="-O2 -DOPENSSL_NO_EGD -DANDROID -fPIC -I${SYSROOT}/usr/include -I/root/sqlite-amalgamation-${SQLITE3_VERSION} -I/root/openssl-install/include -I/root/curl-install/include -I/root/onig-install/include -I/root/libxml2-install/include/libxml2"
 
 # Download missing Android DNS headers
 RUN for hdr in resolv_params.h resolv_private.h resolv_static.h resolv_stats.h; do \
@@ -227,6 +227,7 @@ RUN mkdir -p /root/install && \
     cp /root/php-android-output/lib/libphp.so /root/install/ && \
     cp /root/sqlite-amalgamation-${SQLITE3_VERSION}/libsqlite3.so /root/install/ && \
     cp /root/curl-install/lib/libcurl.so /root/install/
+RUN ${STRIP} --strip-unneeded /root/install/*.so
 
 RUN set -e; \
     for f in /root/install/*.so; do \
